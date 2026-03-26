@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Para Ela</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: #0a0a0f;
+    font-family: 'Lato', sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  canvas { display: block; }
+
+  #scene {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ---- SCENE 1: exterior ---- */
+  #scene1 {
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  #busCanvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .arrow-next {
+    position: absolute;
+    bottom: 36px;
+    right: 36px;
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.5);
+    background: rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: background 0.3s, transform 0.2s;
+    animation: pulse 2s infinite;
+    z-index: 20;
+  }
+  .arrow-next:hover { background: rgba(255,255,255,0.18); transform: scale(1.1); }
+  .arrow-next svg { width: 22px; height: 22px; }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.15); }
+    50% { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
+  }
+
+  /* ---- SCENE 2: inside bus ---- */
+  #scene2 {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+    overflow: hidden;
+    perspective: 900px;
+  }
+
+  #scene2.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  #interiorWrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #interiorCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .hint {
+    position: absolute;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.45);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    font-weight: 300;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* letter envelope */
+  #letterBtn {
+    position: absolute;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.3s;
+    z-index: 30;
+  }
+  #letterBtn:hover { transform: scale(1.12) rotate(-2deg); }
+
+  /* ---- SCENE 3: letter open ---- */
+  #scene3 {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8,6,14,0.97);
+    z-index: 50;
+    padding: 20px;
+  }
+  #scene3.active { opacity: 1; pointer-events: all; }
+
+  .letter-paper {
+    background: #fdf6ec;
+    border-radius: 4px;
+    max-width: 520px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 40px 40px 48px;
+    position: relative;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.7);
+    transform-origin: center top;
+    animation: unfold 0.6s cubic-bezier(0.22,1,0.36,1) forwards;
+    scrollbar-width: thin;
+    scrollbar-color: #c9b89a transparent;
+  }
+
+  .letter-paper::-webkit-scrollbar { width: 4px; }
+  .letter-paper::-webkit-scrollbar-thumb { background: #c9b89a; border-radius: 2px; }
+
+  @keyframes unfold {
+    from { transform: scaleY(0.05) translateY(-30px); opacity: 0; }
+    to   { transform: scaleY(1) translateY(0); opacity: 1; }
+  }
+
+  .letter-paper::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #c9a96e, #e8cfa0, #c9a96e);
+    border-radius: 4px 4px 0 0;
+  }
+
+  .letter-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(14px, 2.2vw, 17px);
+    line-height: 1.85;
+    color: #2a1f0e;
+    min-height: 2em;
+    white-space: pre-wrap;
+  }
+
+  .letter-text em { font-style: italic; color: #6b4c22; }
+
+  .close-btn {
+    position: absolute;
+    top: 14px; right: 16px;
+    background: none; border: none;
+    font-size: 20px; color: #a0896a;
+    cursor: pointer;
+    font-family: 'Lato', sans-serif;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+  .close-btn:hover { color: #3a2910; }
+
+  @media (max-width: 480px) {
+    .letter-paper { padding: 28px 22px 36px; }
+    .letter-text { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="scene">
+
+  <!-- SCENE 1 -->
+  <div id="scene1">
+    <canvas id="busCanvas"></canvas>
+    <button class="arrow-next" id="btnNext" title="Entrar no ônibus">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- SCENE 2 -->
+  <div id="scene2">
+    <div id="interiorWrapper">
+      <canvas id="interiorCanvas"></canvas>
+      <div id="letterBtn"></div>
+      <div class="hint">← deslize para o lado →</div>
+    </div>
+  </div>
+
+  <!-- SCENE 3 -->
+  <div id="scene3">
+    <div class="letter-paper">
+      <button class="close-btn" id="btnClose">✕</button>
+      <div class="letter-text" id="letterText"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================
+   SCENE 1 — EXTERIOR BUS ANIMATION
+   ===================================================== */
+(function(){
+  const canvas = document.getElementById('busCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, t = 0;
+  let busX, busSpeed;
+
+  function resize() {
+    W = canvas.width  = canvas.offsetWidth  || window.innerWidth;
+    H = canvas.height = canvas.offsetHeight || window.innerHeight;
+    busX = -340;
+    busSpeed = W * 0.004;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function sky(t) {
+    const grad = ctx.createLinearGradient(0,0,0,H*0.65);
+    const r = Math.floor(20  + 15*Math.sin(t*0.002));
+    const g = Math.floor(18  + 10*Math.sin(t*0.002));
+    const b = Math.floor(45  + 30*Math.sin(t*0.002));
+    grad.addColorStop(0, `rgb(${r},${g},${b})`);
+    grad.addColorStop(1, `rgb(${r+30},${g+20},${b+10})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  function stars(t) {
+    ctx.save();
+    for(let i=0;i<80;i++){
+      const sx = ((i*373)%W);
+      const sy = ((i*197)%(H*0.55));
+      const blink = 0.4 + 0.6*Math.abs(Math.sin(t*0.01+i));
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.2, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(255,255,230,${blink*0.8})`;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function moon(t) {
+    const mx = W*0.78, my = H*0.12;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(mx, my, 30, 0, Math.PI*2);
+    ctx.fillStyle = '#f5eec8';
+    ctx.shadowColor = '#f5eec8';
+    ctx.shadowBlur = 30;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(mx+14, my-8, 26, 0, Math.PI*2);
+    const bg1 = ctx.createLinearGradient(0,0,0,H*0.65);
+    bg1.addColorStop(0,'#141228');
+    bg1.addColorStop(1,'#2a2048');
+    ctx.fillStyle = bg1;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function road(t) {
+    const roadY = H*0.65;
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, roadY, W, H - roadY);
+    ctx.fillStyle = '#111120';
+    ctx.fillRect(0, roadY, W, 4);
+
+    ctx.strokeStyle = '#f0e060';
+    ctx.lineWidth = 3;
+    const dashLen=40, gap=40, total=dashLen+gap;
+    const offset = t % total;
+    for(let x=-total+offset; x<W+total; x+=total){
+      ctx.beginPath();
+      ctx.moveTo(x, H*0.72);
+      ctx.lineTo(x+dashLen, H*0.72);
+      ctx.stroke();
+    }
+
+    const grad2 = ctx.createLinearGradient(0,roadY,0,H);
+    grad2.addColorStop(0,'rgba(100,80,200,0.08)');
+    grad2.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = grad2;
+    ctx.fillRect(0, roadY, W, H-roadY);
+  }
+
+  function buildings(t) {
+    const scroll = (t * busSpeed * 0.3) % W;
+    const buildings2 = [
+      {x:0.05,w:0.04,h:0.22,c:'#1a1535'},
+      {x:0.12,w:0.06,h:0.30,c:'#12102a'},
+      {x:0.22,w:0.05,h:0.18,c:'#1e1840'},
+      {x:0.30,w:0.08,h:0.35,c:'#160f30'},
+      {x:0.42,w:0.04,h:0.25,c:'#1a1535'},
+      {x:0.52,w:0.07,h:0.28,c:'#12102a'},
+      {x:0.63,w:0.05,h:0.20,c:'#1e1840'},
+      {x:0.72,w:0.06,h:0.32,c:'#160f30'},
+      {x:0.83,w:0.04,h:0.22,c:'#1a1535'},
+      {x:0.90,w:0.07,h:0.26,c:'#12102a'},
+    ];
+    for(let rep=-1; rep<=1; rep++){
+      for(const b of buildings2){
+        const bx = ((b.x*W - scroll + W*(rep+1)) % (W*2)) - W*0.05;
+        const bh = b.h * H;
+        const by = H*0.65 - bh;
+        ctx.fillStyle = b.c;
+        ctx.fillRect(bx, by, b.w*W, bh);
+
+        for(let row=0;row<Math.floor(bh/18);row++){
+          for(let col=0;col<Math.floor(b.w*W/14);col++){
+            const lit = Math.sin(bx*0.3+row*7+col*13+t*0.003) > 0.4;
+            if(lit){
+              ctx.fillStyle = 'rgba(255,230,120,0.7)';
+              ctx.fillRect(bx+col*14+3, by+row*18+3, 7, 9);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function drawBus(x, y, sc) {
+    sc = sc||1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+
+    const bw=300, bh=110, r=10;
+    // shadow
+    ctx.fillStyle='rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(bw/2, bh+8, bw*0.5, 14, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // body
+    ctx.beginPath();
+    ctx.moveTo(r,0); ctx.lineTo(bw-r,0);
+    ctx.quadraticCurveTo(bw,0,bw,r);
+    ctx.lineTo(bw,bh-r);
+    ctx.quadraticCurveTo(bw,bh,bw-r,bh);
+    ctx.lineTo(r,bh);
+    ctx.quadraticCurveTo(0,bh,0,bh-r);
+    ctx.lineTo(0,r);
+    ctx.quadraticCurveTo(0,0,r,0);
+    ctx.closePath();
+    const bodyGrad = ctx.createLinearGradient(0,0,0,bh);
+    bodyGrad.addColorStop(0,'#e8e0f0');
+    bodyGrad.addColorStop(0.5,'#d0c8e8');
+    bodyGrad.addColorStop(1,'#b0a8cc');
+    ctx.fillStyle=bodyGrad;
+    ctx.fill();
+
+    // stripe
+    ctx.fillStyle='#7c5cbf';
+    ctx.fillRect(0,bh*0.55,bw,bh*0.15);
+    ctx.fillStyle='#5a3a9a';
+    ctx.fillRect(0,bh*0.70,bw,bh*0.08);
+
+    // windows
+    const wins=[{x:18,w:44},{x:76,w:44},{x:134,w:44},{x:192,w:44},{x:250,w:36}];
+    for(const w of wins){
+      ctx.fillStyle='rgba(140,200,255,0.35)';
+      ctx.strokeStyle='rgba(100,120,200,0.6)';
+      ctx.lineWidth=1.5;
+      ctx.beginPath();
+      ctx.roundRect(w.x, 10, w.w, 55, 5);
+      ctx.fill(); ctx.stroke();
+      // reflection
+      ctx.fillStyle='rgba(255,255,255,0.12)';
+      ctx.fillRect(w.x+4, 14, 8, 40);
+    }
+
+    // headlights
+    const headY=bh*0.28;
+    ctx.fillStyle='rgba(255,245,160,0.9)';
+    ctx.beginPath(); ctx.ellipse(bw-8,headY,6,10,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,50,50,0.8)';
+    ctx.beginPath(); ctx.ellipse(8,headY,5,9,0,0,Math.PI*2); ctx.fill();
+
+    // beam
+    ctx.save();
+    const beam = ctx.createRadialGradient(bw,headY,0,bw+80,headY,120);
+    beam.addColorStop(0,'rgba(255,245,160,0.18)');
+    beam.addColorStop(1,'rgba(255,245,160,0)');
+    ctx.fillStyle=beam;
+    ctx.beginPath();
+    ctx.moveTo(bw,headY-18); ctx.lineTo(bw+160,headY-50); ctx.lineTo(bw+160,headY+50); ctx.lineTo(bw,headY+18);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // wheels
+    function wheel(wx,wy){
+      ctx.fillStyle='#222';
+      ctx.beginPath(); ctx.arc(wx,wy,20,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#555'; ctx.lineWidth=4;
+      ctx.beginPath(); ctx.arc(wx,wy,14,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#888';
+      ctx.beginPath(); ctx.arc(wx,wy,6,0,Math.PI*2); ctx.fill();
+    }
+    wheel(55,bh+2); wheel(240,bh+2);
+    ctx.restore();
+  }
+
+  let running = true;
+  let busPhase = 'enter'; // enter | idle | wait
+
+  function loop() {
+    if(!running) return;
+    t++;
+    busSpeed = W * 0.004;
+
+    if(busPhase==='enter') {
+      busX += busSpeed * 1.5;
+      if(busX >= W*0.18) { busX = W*0.18; busPhase='idle'; }
+    }
+
+    ctx.clearRect(0,0,W,H);
+    sky(t);
+    stars(t);
+    moon(t);
+    buildings(t);
+    road(t);
+
+    const busY = H*0.65 - 118;
+    const bobble = Math.sin(t*0.08)*2.5;
+    drawBus(busX, busY + bobble);
+
+    requestAnimationFrame(loop);
+  }
+  loop();
+
+  window.stopScene1 = function(){ running=false; };
+})();
+
+
+/* =====================================================
+   SCENE 2 — INTERIOR BUS (first-person, swipe)
+   ===================================================== */
+(function(){
+  const canvas = document.getElementById('interiorCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+  let panX = 0; // 0 = center, negative = looking left
+  let targetPan = 0;
+  let dragging = false, startX = 0, startPan = 0;
+  let t2 = 0;
+  let active = false;
+
+  function resize(){
+    W = canvas.width  = canvas.offsetWidth  || window.innerWidth;
+    H = canvas.height = canvas.offsetHeight || window.innerHeight;
+    positionLetterBtn();
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  /* ---- letter button positioning ---- */
+  const letterBtn = document.getElementById('letterBtn');
+  function positionLetterBtn(){
+    if(!active) return;
+    const progress = Math.max(0, Math.min(1, (-panX - 60) / 120));
+    const lx = W*0.32 + panX*0.4;
+    const ly = H*0.52 - progress*20;
+    const sz = 48 + progress*16;
+    letterBtn.style.left  = (lx - sz/2) + 'px';
+    letterBtn.style.top   = (ly - sz/2) + 'px';
+    letterBtn.style.width  = sz + 'px';
+    letterBtn.style.height = sz + 'px';
+    letterBtn.style.opacity = progress > 0.2 ? '1' : '0';
+    letterBtn.style.pointerEvents = progress > 0.2 ? 'all' : 'none';
+  }
+
+  /* letter SVG inside button */
+  letterBtn.innerHTML = `<svg viewBox="0 0 48 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect x="4" y="12" width="40" height="28" rx="3" fill="#fdf6ec" stroke="#c9a96e" stroke-width="1.5"/>
+    <path d="M4 14 L24 28 L44 14" fill="none" stroke="#c9a96e" stroke-width="1.5"/>
+    <path d="M4 40 L18 26 M44 40 L30 26" fill="none" stroke="#c9a96e" stroke-width="1" opacity="0.5"/>
+  </svg>`;
+
+  /* drag/touch */
+  canvas.addEventListener('mousedown', e=>{ dragging=true; startX=e.clientX; startPan=panX; });
+  canvas.addEventListener('mousemove', e=>{ if(!dragging)return; panX=startPan+(e.clientX-startX)*0.7; clampPan(); positionLetterBtn(); });
+  canvas.addEventListener('mouseup',   ()=>{ dragging=false; });
+  canvas.addEventListener('touchstart', e=>{ dragging=true; startX=e.touches[0].clientX; startPan=panX; e.preventDefault(); },{passive:false});
+  canvas.addEventListener('touchmove',  e=>{ if(!dragging)return; panX=startPan+(e.touches[0].clientX-startX)*0.7; clampPan(); positionLetterBtn(); e.preventDefault(); },{passive:false});
+  canvas.addEventListener('touchend',   ()=>{ dragging=false; });
+
+  function clampPan(){ panX=Math.max(-220,Math.min(100,panX)); }
+
+  function drawInterior(){
+    ctx.clearRect(0,0,W,H);
+
+    const p = panX * 0.6;
+
+    // floor
+    const floorGrad = ctx.createLinearGradient(0,H*0.55,0,H);
+    floorGrad.addColorStop(0,'#3a2e1e'); floorGrad.addColorStop(1,'#1a1208');
+    ctx.fillStyle=floorGrad; ctx.fillRect(0,H*0.55,W,H);
+
+    // ceiling
+    const ceilGrad = ctx.createLinearGradient(0,0,0,H*0.18);
+    ceilGrad.addColorStop(0,'#1e1828'); ceilGrad.addColorStop(1,'#2e2640');
+    ctx.fillStyle=ceilGrad; ctx.fillRect(0,0,W,H*0.18);
+
+    // walls perspective
+    ctx.fillStyle='#2a2238';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(W*0.18+p*0.1,H*0.18);
+    ctx.lineTo(W*0.18+p*0.1,H*0.55); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#241e34';
+    ctx.beginPath(); ctx.moveTo(W,0); ctx.lineTo(W*0.82+p*0.1,H*0.18);
+    ctx.lineTo(W*0.82+p*0.1,H*0.55); ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+
+    // back wall
+    const wallGrad = ctx.createLinearGradient(0,0,W,0);
+    wallGrad.addColorStop(0,'#1e1828'); wallGrad.addColorStop(0.5,'#2a2240'); wallGrad.addColorStop(1,'#1e1828');
+    ctx.fillStyle=wallGrad;
+    ctx.fillRect(W*0.18+p*0.1, H*0.18, W*0.64-p*0.2, H*0.37);
+
+    // handrail
+    ctx.strokeStyle='rgba(200,180,150,0.6)'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(W*0.18+p*0.1,H*0.22); ctx.lineTo(W*0.82+p*0.1,H*0.22); ctx.stroke();
+    for(let i=0;i<5;i++){
+      const hx = W*0.25+i*(W*0.54/4)+p*0.08;
+      ctx.beginPath(); ctx.moveTo(hx,H*0.22); ctx.lineTo(hx,H*0.38); ctx.stroke();
+    }
+
+    // seats
+    function seat(sx, sy, w, h, col){
+      ctx.fillStyle=col||'#3a2e50';
+      ctx.beginPath(); ctx.roundRect(sx,sy,w,h,4); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,0.05)';
+      ctx.fillRect(sx+4,sy+4,w-8,6);
+    }
+    const seats=[
+      {x:W*0.22+p*0.12,y:H*0.40,w:W*0.14,h:H*0.14},
+      {x:W*0.64+p*0.08,y:H*0.40,w:W*0.14,h:H*0.14},
+    ];
+    for(const s of seats) seat(s.x,s.y,s.w,s.h);
+
+    // windows on back wall
+    const winW=W*0.18, winH=H*0.18;
+    const win1x=W*0.22+p*0.1, win2x=W*0.58+p*0.1;
+    for(const wx of [win1x,win2x]){
+      const wg=ctx.createLinearGradient(wx,H*0.20,wx,H*0.20+winH);
+      wg.addColorStop(0,'rgba(80,120,200,0.45)'); wg.addColorStop(1,'rgba(20,40,100,0.55)');
+      ctx.fillStyle=wg;
+      ctx.beginPath(); ctx.roundRect(wx,H*0.20,winW,winH,6); ctx.fill();
+      ctx.strokeStyle='rgba(150,170,220,0.5)'; ctx.lineWidth=1.5;
+      ctx.stroke();
+      // city outside window
+      ctx.save(); ctx.beginPath(); ctx.roundRect(wx,H*0.20,winW,winH,6); ctx.clip();
+      for(let bi=0;bi<4;bi++){
+        const bx=wx+bi*(winW/4)+t2*0.3;
+        const bh2=winH*(0.3+0.4*(bi%3+1)/3);
+        ctx.fillStyle=`rgba(30,20,60,0.8)`;
+        ctx.fillRect(bx%winW+wx, H*0.20+winH-bh2, winW/4-3, bh2);
+      }
+      ctx.restore();
+    }
+
+    // ceiling light
+    const lg=ctx.createRadialGradient(W/2+p*0.05,H*0.1,0,W/2+p*0.05,H*0.1,W*0.35);
+    lg.addColorStop(0,'rgba(255,240,200,0.22)'); lg.addColorStop(1,'rgba(255,240,200,0)');
+    ctx.fillStyle=lg; ctx.fillRect(0,0,W,H*0.5);
+
+    // --- PERSON giving letter (left seat, visible when panned left) ---
+    const personProgress = Math.max(0, Math.min(1, (-panX-40)/130));
+    if(personProgress > 0){
+      ctx.save();
+      ctx.globalAlpha = personProgress;
+      drawPerson(W*0.30+p*0.4, H*0.25, 0.7 + personProgress*0.3);
+      ctx.restore();
+    }
+  }
+
+  function drawPerson(cx, topY, sc){
+    ctx.save();
+    ctx.translate(cx, topY);
+    ctx.scale(sc, sc);
+    const py = 0;
+    const fw = H*0.10;
+
+    // body
+    ctx.fillStyle='#c8a07a';
+    ctx.beginPath(); ctx.ellipse(0, py+fw*0.4, fw*0.22, fw*0.25, 0, 0, Math.PI*2); ctx.fill();
+
+    // shirt
+    ctx.fillStyle='#5a3e8a';
+    ctx.beginPath();
+    ctx.moveTo(-fw*0.3, py+fw*0.65);
+    ctx.quadraticCurveTo(-fw*0.32, py+fw*1.5, -fw*0.28, py+fw*1.8);
+    ctx.lineTo(fw*0.28, py+fw*1.8);
+    ctx.quadraticCurveTo(fw*0.32, py+fw*1.5, fw*0.3, py+fw*0.65);
+    ctx.closePath(); ctx.fill();
+
+    // arm extended holding letter
+    ctx.strokeStyle='#c8a07a'; ctx.lineWidth=fw*0.15; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(-fw*0.28, py+fw*0.85);
+    ctx.quadraticCurveTo(-fw*0.6, py+fw*1.1, -fw*0.75, py+fw*1.4);
+    ctx.stroke();
+
+    // mini envelope in hand
+    ctx.fillStyle='#fdf6ec';
+    ctx.strokeStyle='#c9a96e'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.roundRect(-fw*0.95, py+fw*1.3, fw*0.42, fw*0.3, 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-fw*0.95,py+fw*1.32); ctx.lineTo(-fw*0.74,py+fw*1.44); ctx.lineTo(-fw*0.53,py+fw*1.32); ctx.stroke();
+
+    // hair
+    ctx.fillStyle='#3a2010';
+    ctx.beginPath(); ctx.ellipse(0, py+fw*0.12, fw*0.22, fw*0.18, 0, 0, Math.PI*2); ctx.fill();
+
+    ctx.restore();
+  }
+
+  let rafId2;
+  function loop2(){
+    if(!active){ rafId2=requestAnimationFrame(loop2); return; }
+    t2++;
+    drawInterior();
+    positionLetterBtn();
+    rafId2=requestAnimationFrame(loop2);
+  }
+  loop2();
+
+  window.activateScene2 = function(){
+    active=true;
+    positionLetterBtn();
+  };
+
+})();
+
+
+/* =====================================================
+   SCENE 3 — LETTER WITH TYPING EFFECT
+   ===================================================== */
+const LETTER_TEXT = `Em um sonho efêmero, onde as estrelas dançam no céu noturno e o vento sussurra segredos antigos, eu estava ali contigo. E sim, era eu sentado ao teu lado no ônibus que atravessa as fronteiras do imaginário e sobretudo, eu pude apreciar o seu perfeito sorriso moldando como as curvas dessa estrada pela qual você viajava comigo. Nossos olhares se encontraram por um breve instante, como dois rios que se cruzam em silêncio mas as palavras que eu ansiava dizer permaneceram presas no ar, obstruidas pelo teu sorrir.
+
+Infelizmente, acordaste, e o sonho se dissolveu como névoa ao toque do amanhecer, deixando-me com o coração repleto de ecos não ditos. Agora, neste papel que carrego como uma relíquia, tento resgatar aqueles momentos perdidos e sonháveis todo dia o esplendor da tua risada, o mero cheiro que não pude experimentar.
+
+Uma experiência que me invejo de não ter tido, pois dentre todos os registros que me comovo a fazer em meu caderno de sonhos, você entra na primeira opção sempre. E das várias vezes que tive a sorte de te ver em uma possível realidade paralela em um verossmil sono profundo, mesmo no despertar da realidade, tu é a luz que ilumina meus dias e a melodia que embala minhas noites mesmo depois de acordar.
+
+Espero que um dia, em algum lugar entre os véus do sonho e da vigília, nossos caminhos se cruzem novamente, e eu possa finalmente dizer tudo o que ficou preso naquele ônibus por exemplo, enquanto você sorria para mim. Até lá, guardarei cada fragmento desse sonho que nem é de minha autoria como um tesouro precioso, na esperança de que você me assole assim como Freddie Krueger de noite em noite. Mas, a diferença... é que não seria um pesadelo. E sim, um paraíso disfarçado de sonho.
+
+Assim é você.
+♡`;
+
+function typeEffect(el, text, speed){
+  el.textContent='';
+  let i=0;
+  const cursor = document.createElement('span');
+  cursor.textContent='|';
+  cursor.style.cssText='animation:blink 0.7s infinite;opacity:1;';
+  el.appendChild(cursor);
+  const style=document.createElement('style');
+  style.textContent='@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}';
+  document.head.appendChild(style);
+
+  function tick(){
+    if(i<text.length){
+      cursor.insertAdjacentText('beforebegin', text[i]);
+      i++;
+      const delay = text[i-1]==='\n' ? speed*4 : text[i-1]==='.' ? speed*8 : speed;
+      setTimeout(tick, delay);
+    } else {
+      cursor.remove();
+    }
+  }
+  setTimeout(tick, 400);
+}
+
+
+/* =====================================================
+   TRANSITIONS
+   ===================================================== */
+document.getElementById('btnNext').addEventListener('click', function(){
+  const s1 = document.getElementById('scene1');
+  const s2 = document.getElementById('scene2');
+  s1.style.opacity='0';
+  setTimeout(()=>{
+    s1.style.pointerEvents='none';
+    s2.classList.add('active');
+    window.stopScene1 && window.stopScene1();
+    window.activateScene2 && window.activateScene2();
+  },800);
+});
+
+document.getElementById('letterBtn').addEventListener('click', function(){
+  const s3 = document.getElementById('scene3');
+  s3.classList.add('active');
+  typeEffect(document.getElementById('letterText'), LETTER_TEXT, 28);
+});
+
+document.getElementById('btnClose').addEventListener('click', function(){
+  document.getElementById('scene3').classList.remove('active');
+  document.getElementById('letterText').textContent='';
+});
+</script>
+</body>
+</html>
